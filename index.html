@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>《偉人の猜拳戰略》 Conflicting Legends｜卡牌策略3D數位桌遊</title>
+
+    <!-- Google Fonts 繁體中文典雅字型 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+
+    <!-- Font Awesome 6 Free（全站統一使用 Font Awesome） -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+    <!-- 專案樣式 -->
+    <link rel="stylesheet" href="css/style.css" />
+
+    <!-- Three.js ES Module Importmap -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <!-- 3D WebGL 數位桌遊舞台背景容器 -->
+    <div id="scene3d-container" aria-label="3D 數位桌遊舞台"></div>
+
+    <!-- 頂部導覽列與標題 -->
+    <header class="top-header">
+        <div class="brand-area">
+            <i class="fa-solid fa-crown brand-icon"></i>
+            <h1 class="site-title">《偉人の猜拳戰略》 Conflicting Legends｜卡牌策略3D數位桌遊</h1>
+        </div>
+        <div class="header-actions">
+            <button id="btn-cam-default" class="icon-btn icon-only" title="重設標準3D視角" aria-label="重設標準3D視角">
+                <i class="fa-solid fa-compass"></i>
+            </button>
+            <button id="btn-cam-top" class="icon-btn icon-only" title="切換上帝俯瞰視角" aria-label="切換上帝俯瞰視角">
+                <i class="fa-solid fa-eye"></i>
+            </button>
+            <button id="btn-ai-speed" class="icon-btn icon-only" title="電腦玩家動作速度：標準（點擊切換慢速／標準／快速）" aria-label="調整電腦玩家動作速度">
+                <i class="fa-solid fa-gauge"></i>
+            </button>
+            <button id="btn-theme" class="icon-btn icon-only" title="切換明亮／深色模式" aria-label="切換明亮／深色模式">
+                <i class="fa-solid fa-sun"></i>
+            </button>
+            <button id="btn-gallery" class="icon-btn icon-only" title="程式重繪牌卡圖鑑" aria-label="程式重繪牌卡圖鑑">
+                <i class="fa-solid fa-images"></i>
+            </button>
+            <button id="btn-rules" class="icon-btn icon-only" title="完整遊戲規則" aria-label="完整遊戲規則">
+                <i class="fa-solid fa-book-open"></i>
+            </button>
+            <button id="btn-sound" class="icon-btn icon-only" title="音效開關" aria-label="音效開關">
+                <i class="fa-solid fa-volume-high"></i>
+            </button>
+            <button id="btn-lobby" class="icon-btn icon-only accent" title="重新開局 / 模式設定" aria-label="重新開局 / 模式設定">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 電腦玩家策略動作即時播報橫幅（方便看清楚 AI 出牌與策略） -->
+    <div id="ai-action-banner" class="ai-action-banner hidden">
+        <img id="ai-banner-img" class="ai-banner-img hidden" alt="電腦出牌縮圖" />
+        <div class="ai-banner-content">
+            <div id="ai-banner-title" class="ai-banner-title"></div>
+            <div id="ai-banner-desc" class="ai-banner-desc"></div>
+        </div>
+    </div>
+
+    <!-- 遊戲中 HUD（開局後顯示） -->
+    <main id="game-hud" class="game-hud hidden">
+        <!-- 左上：各玩家狀態計分板 -->
+        <section id="players-panel" class="players-panel"></section>
+
+        <!-- 右上：中央牌堆資訊與戰況紀錄 -->
+        <aside class="right-panel">
+            <div class="deck-status-bar">
+                <div class="deck-pill" id="pill-round">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                    <span>第 <strong id="round-num">1</strong> 輪</span>
+                </div>
+                <div class="deck-pill" id="pill-char-deck" title="人物牌庫剩餘張數">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>牌庫 <strong id="char-deck-count">0</strong></span>
+                </div>
+                <div class="deck-pill clickable" id="pill-discard" title="點擊查看棄牌堆">
+                    <i class="fa-solid fa-box-archive"></i>
+                    <span>棄牌 <strong id="discard-count">0</strong></span>
+                </div>
+                <div class="deck-pill" id="pill-terr-deck" title="領土牌堆剩餘張數">
+                    <i class="fa-solid fa-earth-asia"></i>
+                    <span>領土 <strong id="terr-deck-count">0</strong></span>
+                </div>
+            </div>
+            <div class="log-box">
+                <div class="log-header">
+                    <span><i class="fa-solid fa-scroll"></i> 戰局實況</span>
+                    <button id="btn-toggle-log" class="mini-btn" title="摺疊/展開紀錄">
+                        <i class="fa-solid fa-chevron-up"></i>
+                    </button>
+                </div>
+                <ul id="game-log-list" class="log-list"></ul>
+            </div>
+        </aside>
+
+        <!-- 底部：當前操作玩家行動列與手牌區 -->
+        <section class="bottom-dock">
+            <div class="action-toolbar">
+                <div class="turn-indicator" id="turn-indicator">
+                    <i class="fa-solid fa-chess-king"></i>
+                    <span id="turn-text">等待開局...</span>
+                </div>
+                <div class="main-action-btns">
+                    <button id="btn-action-expand" class="action-btn btn-expand">
+                        <i class="fa-solid fa-flag"></i>
+                        <span>擴張領土</span>
+                    </button>
+                    <button id="btn-action-build" class="action-btn btn-build">
+                        <i class="fa-solid fa-city"></i>
+                        <span>建設翻面</span>
+                    </button>
+                    <button id="btn-action-pass" class="action-btn btn-pass">
+                        <i class="fa-solid fa-forward-step"></i>
+                        <span>PASS</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 手牌區 -->
+            <div class="hand-tray-wrapper">
+                <div class="hand-meta">
+                    <span><i class="fa-solid fa-hand-holding"></i> <strong id="hand-owner-name">手牌</strong>（<span id="hand-count">0</span>/6）</span>
+                    <span class="hand-hint"><i class="fa-solid fa-circle-info"></i> 點擊手牌可預覽大圖或直接打出</span>
+                </div>
+                <div id="hand-cards" class="hand-cards"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 開局設定大廳彈窗 -->
+    <div id="lobby-modal" class="modal-backdrop">
+        <div class="modal-card lobby-card">
+            <div class="lobby-banner">
+                <h2><i class="fa-solid fa-khanda"></i> 《偉人の猜拳戰略》 Conflicting Legends</h2>
+                <p>結合剪刀石頭布猜拳與歷史偉人策略！集齊<strong>六大洲領土</strong>或達成<strong>10 顆繁榮淨星星</strong>即獲勝！</p>
+            </div>
+
+            <div class="player-count-row">
+                <span><i class="fa-solid fa-users-line"></i> 遊玩人數：</span>
+                <div class="count-pills">
+                    <button class="count-pill" data-count="2">2 人</button>
+                    <button class="count-pill" data-count="3">3 人</button>
+                    <button class="count-pill active" data-count="4">4 人</button>
+                </div>
+            </div>
+
+            <div class="player-count-row ai-speed-row">
+                <span><i class="fa-solid fa-gauge"></i> 電腦動作速度：</span>
+                <div class="count-pills">
+                    <button class="speed-pill icon-pill" data-speed="slow" title="慢速（細看策略）" aria-label="慢速（細看策略）"><i class="fa-solid fa-shoe-prints"></i></button>
+                    <button class="speed-pill icon-pill active" data-speed="normal" title="標準速度" aria-label="標準速度"><i class="fa-solid fa-gauge"></i></button>
+                    <button class="speed-pill icon-pill" data-speed="fast" title="快速" aria-label="快速"><i class="fa-solid fa-bolt"></i></button>
+                </div>
+            </div>
+
+            <div id="lobby-player-list" class="lobby-player-list"></div>
+
+            <div class="lobby-footer-btns">
+                <button id="btn-open-gallery-lobby" class="secondary-btn">
+                    <i class="fa-solid fa-images"></i> 欣賞全部程式手繪牌卡
+                </button>
+                <button id="btn-start-game" class="primary-btn">
+                    <i class="fa-solid fa-play"></i> 開始3D戰略對決
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 互動選擇 / 戰爭猜拳 / 技能目標 彈窗 -->
+    <div id="prompt-modal" class="modal-backdrop hidden">
+        <div class="modal-card prompt-card">
+            <h3 id="prompt-title"><i class="fa-solid fa-bolt"></i> 請選擇</h3>
+            <p id="prompt-subtitle" class="prompt-subtitle"></p>
+            <div id="prompt-body" class="prompt-body"></div>
+        </div>
+    </div>
+
+    <!-- 全真人模式防偷看交接遮罩 -->
+    <div id="privacy-modal" class="modal-backdrop hidden">
+        <div class="modal-card privacy-card">
+            <div class="privacy-icon"><i class="fa-solid fa-user-secret"></i></div>
+            <h3 id="privacy-title">請交給下一位玩家</h3>
+            <p id="privacy-desc">為避免手牌與出拳曝光，請確認螢幕已交給對應玩家後再點擊繼續。</p>
+            <button id="btn-privacy-ready" class="primary-btn">
+                <i class="fa-solid fa-unlock"></i> 我已就緒，顯示畫面
+            </button>
+        </div>
+    </div>
+
+    <!-- 戰爭猜拳結果演出橫幅 -->
+    <div id="war-clash-overlay" class="modal-backdrop hidden">
+        <div class="modal-card war-clash-card">
+            <div class="war-clash-header">
+                <i class="fa-solid fa-khanda"></i>
+                <span id="war-clash-title">戰爭猜拳對決</span>
+            </div>
+            <div class="war-clash-arena">
+                <div class="war-side attacker">
+                    <div class="war-role-tag"><i class="fa-solid fa-burst"></i> 攻擊方</div>
+                    <div id="war-att-name" class="war-player-name">玩家1</div>
+                    <div id="war-att-hand" class="war-hand-icon"><i class="fa-solid fa-hand-back-fist"></i></div>
+                    <div id="war-att-label" class="war-hand-label">石頭</div>
+                </div>
+                <div class="war-vs">VS</div>
+                <div class="war-side defender">
+                    <div class="war-role-tag"><i class="fa-solid fa-shield-halved"></i> 防守方</div>
+                    <div id="war-def-name" class="war-player-name">玩家2</div>
+                    <div id="war-def-hand" class="war-hand-icon"><i class="fa-solid fa-hand-scissors"></i></div>
+                    <div id="war-def-label" class="war-hand-label">剪刀</div>
+                </div>
+            </div>
+            <div id="war-clash-result" class="war-clash-result">攻擊方獲勝！</div>
+        </div>
+    </div>
+
+    <!-- 卡片放大檢視與出牌確認彈窗 -->
+    <div id="card-inspect-modal" class="modal-backdrop hidden">
+        <div class="modal-card inspect-card">
+            <button id="btn-close-inspect" class="close-x" title="關閉"><i class="fa-solid fa-xmark"></i></button>
+            <div class="inspect-layout">
+                <div class="inspect-img-wrap">
+                    <img id="inspect-img" alt="牌卡大圖" />
+                </div>
+                <div class="inspect-info">
+                    <h3 id="inspect-name">偉人名稱</h3>
+                    <div id="inspect-meta" class="inspect-meta"></div>
+                    <p id="inspect-desc" class="inspect-desc"></p>
+                    <div id="inspect-actions" class="inspect-actions"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 牌卡圖鑑彈窗 -->
+    <div id="gallery-modal" class="modal-backdrop hidden">
+        <div class="modal-card gallery-card">
+            <div class="modal-header-row">
+                <h3><i class="fa-solid fa-images"></i> 全部程式重繪牌卡圖鑑（人物卡 29 種 + 領土卡 18 張）</h3>
+                <button id="btn-close-gallery" class="close-x"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="gallery-tabs">
+                <button class="gal-tab active" data-filter="all"><i class="fa-solid fa-border-all"></i> 全部人物</button>
+                <button class="gal-tab" data-filter="green"><i class="fa-solid fa-flag"></i> 綠色文化</button>
+                <button class="gal-tab" data-filter="blue"><i class="fa-solid fa-gear"></i> 藍色科技</button>
+                <button class="gal-tab" data-filter="red"><i class="fa-solid fa-khanda"></i> 紅色武力</button>
+                <button class="gal-tab" data-filter="territory"><i class="fa-solid fa-earth-asia"></i> 領土卡正反面</button>
+            </div>
+            <div id="gallery-grid" class="gallery-grid"></div>
+        </div>
+    </div>
+
+    <!-- 規則手冊彈窗 -->
+    <div id="rules-modal" class="modal-backdrop hidden">
+        <div class="modal-card rules-card">
+            <div class="modal-header-row">
+                <h3><i class="fa-solid fa-book-open"></i> 《偉人の猜拳戰略》官方遊戲規則</h3>
+                <button id="btn-close-rules" class="close-x"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="rules-content">
+                <h4><i class="fa-solid fa-trophy"></i> 勝利條件（率先達成任一項立即獲勝）</h4>
+                <ul>
+                    <li><strong>征服六大洲</strong>：面前集齊歐洲、亞洲、非洲、北美洲、南美洲、大洋洲領土（不論正反面）。</li>
+                    <li><strong>繁榮帝國 10 星</strong>：面前領土牌中，<strong>黃色星星總數 − 黑色星星總數 ≧ 10</strong>。</li>
+                </ul>
+                <h4><i class="fa-solid fa-gamepad"></i> 行動階段（輪到你時 4 選 1）</h4>
+                <ul>
+                    <li><strong>打出卡片</strong>：從手牌打 1 張人物在面前並執行效果（【技】立即執行；【天】被其他牌效果棄掉時觸發；【戰】向對手發起猜拳戰爭）。</li>
+                    <li><strong>擴張</strong>：支付中央領土牌堆頂牌左下角的<strong>武力標記</strong>，將該領土移到自己面前（白色荒涼面）。</li>
+                    <li><strong>建設</strong>：支付自己面前白面領土右下角數量的<strong>純文化</strong>或<strong>純科技</strong>（不可混用、不可用武力），翻成黃色繁榮面並抽 1 張牌（手牌上限 6 張）。</li>
+                    <li><strong>PASS</strong>：本輪不再行動；全員 PASS 後進入結算階段。</li>
+                </ul>
+                <h4><i class="fa-solid fa-khanda"></i> 發起戰爭（猜拳對決）</h4>
+                <ul>
+                    <li>指定任意對手的一張領土並猜拳，平手繼續猜直到分出勝負。</li>
+                    <li>攻擊方贏：若對方領土為<strong>黃色繁榮面</strong>則翻回白色荒涼面；若為<strong>白色荒涼面</strong>則直接奪取移到自己面前！</li>
+                    <li>防守方贏：無事發生。不論勝負，發起戰爭的人物都會留在攻擊方面前。</li>
+                </ul>
+                <h4><i class="fa-solid fa-coins"></i> 結算階段</h4>
+                <ul>
+                    <li>面前每張紅色人物 +1 武力、綠色人物 +1 文化、藍色人物 +1 科技，【人民】可三選一。</li>
+                    <li>將場上與棄牌堆所有人物洗回牌庫（不算從場上棄牌，不觸發【天】），每人抽 3 張（上限 6 張）。</li>
+                    <li>最後一位 PASS 的左手邊（下一位）成為下一輪起始玩家。</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- 勝利結算彈窗 -->
+    <div id="victory-modal" class="modal-backdrop hidden">
+        <div class="modal-card victory-card">
+            <div class="victory-trophy"><i class="fa-solid fa-trophy"></i></div>
+            <h2 id="victory-winner-name">恭喜獲勝！</h2>
+            <p id="victory-reason"></p>
+            <div id="victory-scoreboard" class="victory-scoreboard"></div>
+            <button id="btn-victory-restart" class="primary-btn">
+                <i class="fa-solid fa-rotate-right"></i> 再來一局
+            </button>
+        </div>
+    </div>
+
+    <!-- 頁尾：FB 粉絲專頁連結（在版權上方）+ Copyright -->
+    <footer class="site-footer">
+        <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" rel="noopener noreferrer" class="fb-link">
+            <i class="fa-brands fa-facebook"></i>
+            <span>快樂鯉魚秋老虎</span>
+        </a>
+        <div class="copyright-text">Copyright © Liyuchiutiger Gongminshen</div>
+    </footer>
+
+    <!-- 左下角可拖曳吉祥物（懸停霓虹彩色發光抖動，可移動到畫面任何地方） -->
+    <div id="mascot-widget" class="mascot-widget" title="拖曳我可以移動到任何地方喔！">
+        <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy 吉祥物" draggable="false" />
+        <div class="mascot-tooltip" id="mascot-tooltip">點我或拖我四處逛逛！</div>
+    </div>
+
+    <!-- 主程式入口 -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
